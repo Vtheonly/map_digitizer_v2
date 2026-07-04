@@ -78,6 +78,8 @@ def parse_args():
                    help=f"Vector backend (default: rasterio)")
     p.add_argument("--regions", type=int, default=Config.TARGET_REGIONS,
                    help="Target number of regions (default: 69)")
+    p.add_argument("--sam-checkpoint", default=None,
+                   help="Path to SAM 2.1 .pt checkpoint (e.g. checkpoints/sam2.1_hiera_large.pt)")
     p.add_argument("--no-gpu", action="store_true", help="Force CPU")
     p.add_argument("--device", default=None, help="Device override (e.g. 'cuda:0')")
     p.add_argument("--log-level", default=Config.LOG_LEVEL, help="Logging level")
@@ -110,6 +112,8 @@ def apply_args_to_config(args):
         Config.VECTOR_BACKEND = args.vector
     if args.regions:
         Config.TARGET_REGIONS = args.regions
+    if args.sam_checkpoint:
+        Config.SAM_CHECKPOINT_PATH = args.sam_checkpoint
     if args.no_gpu:
         Config.USE_GPU = False
         Config.DEVICE = "cpu"
@@ -179,9 +183,16 @@ def run_pipeline(args) -> int:
 
     # 2. Segmentation (per-image)
     t0 = time.time()
-    segmenter = build_segmenter(Config.SEGMENTATION_BACKEND,
-                                target_regions=Config.TARGET_REGIONS,
-                                device=Config.resolve_device())
+    seg_kwargs = dict(target_regions=Config.TARGET_REGIONS, device=Config.resolve_device())
+    # Pass SAM 2 checkpoint if specified
+    if Config.SEGMENTATION_BACKEND == "sam2" and Config.SAM_CHECKPOINT_PATH:
+        ckpt = Config.SAM_CHECKPOINT_PATH
+        if os.path.exists(ckpt):
+            seg_kwargs["checkpoint_path"] = ckpt
+            logger.info("Using SAM 2 checkpoint: %s", ckpt)
+        else:
+            logger.warning("SAM 2 checkpoint not found at %s; trying HF auto-download.", ckpt)
+    segmenter = build_segmenter(Config.SEGMENTATION_BACKEND, **seg_kwargs)
     per_image_labels = []
     for i, img in enumerate(aligned_list):
         lbl_map = segmenter.segment([img])  # segmenter takes a list for consensus

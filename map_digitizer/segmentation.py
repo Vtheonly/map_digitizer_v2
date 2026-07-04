@@ -186,10 +186,19 @@ class KMeansSegmenter(BaseSegmenter):
 # ---------------------------------------------------------------------------
 
 class SAM2Segmenter(BaseSegmenter):
-    """SAM 2.1 from HuggingFace Transformers — promptable segmentation.
+    """SAM 2.1 from the official Facebook sam2 package — promptable segmentation.
 
-    Uses automatic mask generation by default. For controlled region count,
-    provide region prompts (centroids or bounding boxes).
+    Two modes:
+      * ``prompts`` provided  — one (x, y) point per region (best for 69 wilayas).
+      * no prompts            — automatic grid-based point prompting.
+
+    Uses the official ``SAM2ImagePredictor`` API:
+        predictor.set_image(rgb)
+        masks, scores, logits = predictor.predict(
+            point_coords=np.array([[x, y]]),
+            point_labels=np.array([1]),
+            multimask_output=False,
+        )
     """
 
     name = "sam2"
@@ -200,78 +209,79 @@ class SAM2Segmenter(BaseSegmenter):
         model_id: str = Config.SAM_HF_REPO,
         device: str | None = None,
         prompts: Optional[list] = None,
+        checkpoint_path: str | None = None,
     ):
         super().__init__(target_regions)
         self.device = device or Config.resolve_device()
         self.model_id = model_id
-        self.prompts = prompts  # optional list of (x, y) or (box) per region
+        self.prompts = prompts
+        self.checkpoint_path = checkpoint_path
         self._load()
 
     def _load(self):
         from .models import load_sam2
-        self.model, self.processor = load_sam2(self.model_id, self.device)
-        logger.info("SAM 2.1 loaded from %s on device=%s", self.model_id, self.device)
+        # load_sam2 returns (predictor, None) — official SAM2ImagePredictor
+        self.predictor, _ = load_sam2(
+            self.model_id, self.device, checkpoint_path=self.checkpoint_path
+        )
+        logger.info(
+            "SAM 2.1 loaded on device=%s (checkpoint=%s)",
+            self.device, self.checkpoint_path or "HF auto",
+        )
 
     def segment(self, aligned_images: List[np.ndarray]) -> np.ndarray:
-        from PIL import Image
-        import torch
-
         anchor = aligned_images[0]
         h, w = anchor.shape[:2]
         rgb = cv2.cvtColor(anchor, cv2.COLOR_BGR2RGB)
-        pil = Image.fromarray(rgb)
+        self.predictor.set_image(rgb)
 
         if self.prompts:
-            return self._segment_with_prompts(pil, h, w)
-        return self._segment_automatic(pil, h, w)
+            return self._segment_with_prompts(h, w)
+        return self._segment_automatic(h, w)
 
-    def _segment_with_prompts(self, pil, h, w):
-        import torch
+    def _segment_with_prompts(self, h, w):
         masks_all = []
         for i, prompt in enumerate(self.prompts):
             if isinstance(prompt, (tuple, list)) and len(prompt) == 2:
-                inputs = self.processor(
-                    images=pil, input_points=[[[list(prompt)]]], return_tensors="pt"
-                ).to(self.device)
+                point_coords = np.array([[prompt[0], prompt[1]]])
+                point_labels = np.array([1])
+                masks, scores, _ = self.predictor.predict(
+                    point_coords=point_coords,
+                    point_labels=point_labels,
+                    multimask_output=False,
+                )
             else:  # treat as box (x1,y1,x2,y2)
-                inputs = self.processor(
-                    images=pil, input_boxes=[[[list(prompt)]]], return_tensors="pt"
-                ).to(self.device)
-            with torch.no_grad():
-                out = self.model(**inputs)
-            masks = self.processor.post_process_masks(
-                out.pred_masks.cpu(),
-                inputs["original_sizes"].cpu(),
-                inputs["reshaped_input_sizes"].cpu(),
-            )[0]
-            masks_all.append((i + 1, masks[0].numpy()))
+                box = np.array(prompt)
+                masks, scores, _ = self.predictor.predict(
+                    box=box, multimask_output=False
+                )
+            best = masks[0]
+            if best.any():
+                masks_all.append((i + 1, best))
         return self._stack_masks(masks_all, h, w)
 
-    def _segment_automatic(self, pil, h, w):
-        """Auto-mask via a regular grid of points + majority-vote assignment."""
-        import torch
-        # Place a regular grid of points across the image
+    def _segment_automatic(self, h, w):
+        """Auto-prompt via a regular grid of points across the image."""
+        # Place a denser grid than target_regions so we have spares
         n_per_side = int(np.ceil(np.sqrt(self.target_regions * 4)))
-        xs = np.linspace(20, pil.width - 20, n_per_side).astype(int)
-        ys = np.linspace(20, pil.height - 20, n_per_side).astype(int)
+        xs = np.linspace(20, w - 20, n_per_side).astype(int)
+        ys = np.linspace(20, h - 20, n_per_side).astype(int)
         points_grid = [(int(x), int(y)) for y in ys for x in xs]
 
         masks_all = []
         for i, pt in enumerate(points_grid):
-            inputs = self.processor(
-                images=pil, input_points=[[[list(pt)]]], return_tensors="pt"
-            ).to(self.device)
-            with torch.no_grad():
-                out = self.model(**inputs)
-            masks = self.processor.post_process_masks(
-                out.pred_masks.cpu(),
-                inputs["original_sizes"].cpu(),
-                inputs["reshaped_input_sizes"].cpu(),
-            )[0]
-            best = masks[0].numpy()
+            try:
+                masks, scores, _ = self.predictor.predict(
+                    point_coords=np.array([list(pt)]),
+                    point_labels=np.array([1]),
+                    multimask_output=False,
+                )
+            except Exception as e:
+                logger.debug("SAM 2 predict failed at %s: %s", pt, e)
+                continue
+            best = masks[0]
             if best.any():
                 masks_all.append((i + 1, best))
-
         return self._stack_masks(masks_all, h, w)
 
     def _stack_masks(self, masks_all, h, w):

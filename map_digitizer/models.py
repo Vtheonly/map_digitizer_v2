@@ -72,24 +72,64 @@ def load_loftr(device: str = "cpu", pretrained: str = "outdoor"):
 # Segmentation backends
 # ---------------------------------------------------------------------------
 
-def load_sam2(model_id: str = "facebook/sam2.1-hiera-large", device: str = "cpu"):
-    """Load SAM 2.1 predictor from HuggingFace Transformers.
+def load_sam2(
+    model_id: str = "facebook/sam2.1-hiera-large",
+    device: str = "cpu",
+    checkpoint_path: str | None = None,
+    config_name: str = "configs/sam2.1/sam2.1_hiera_l.yaml",
+):
+    """Load SAM 2.1 predictor (official Facebook sam2 package).
 
-    Requires: pip install transformers torch
+    Requires:
+        pip install torch torchvision
+        pip install git+https://github.com/facebookresearch/sam2.git
+
+    Parameters
+    ----------
+    checkpoint_path : str | None
+        If provided, load the local .pt checkpoint via the official sam2 builder.
+        If None, try HuggingFace `from_pretrained` first (requires sam2 >= 1.0
+        which auto-downloads weights).
+    config_name : str
+        YAML config name inside the sam2 package (used only with checkpoint_path).
     """
-    tf = _try_import("transformers")
-    if tf is None:
-        raise ImportError("transformers is required for SAM 2: pip install transformers")
-    try:
-        from transformers import Sam2Model, Sam2Processor
-    except ImportError as e:
+    sam2_pkg = _try_import("sam2")
+    if sam2_pkg is None:
         raise ImportError(
-            "SAM 2 model class not found in transformers. "
-            "Upgrade: pip install -U transformers>=4.45"
+            "SAM 2 is not installed. Install with:\n"
+            "  pip install torch torchvision\n"
+            "  pip install git+https://github.com/facebookresearch/sam2.git"
+        )
+    torch = _try_import("torch")
+
+    # Path A: local checkpoint via the official builder (most reliable)
+    if checkpoint_path:
+        from sam2.build_sam import build_sam2_image_predictor
+        from hydra import initialize_config_dir
+        import os
+        # Resolve the config dir inside the installed sam2 package
+        sam2_pkg_dir = os.path.dirname(sam2_pkg.__file__)
+        config_dir = os.path.join(sam2_pkg_dir, "configs", "sam2.1")
+        cfg_basename = os.path.basename(config_name).replace(".yaml", "")
+        with initialize_config_dir(version_base=None, config_dir=config_dir):
+            predictor = build_sam2_image_predictor(
+                cfg_basename, ckpt_path=checkpoint_path, device=device
+            )
+        logger.info("SAM 2.1 predictor loaded from checkpoint %s", checkpoint_path)
+        return predictor, None
+
+    # Path B: HuggingFace from_pretrained (auto-downloads weights)
+    try:
+        from sam2.build_sam import build_sam2_hf_image_predictor
+        predictor = build_sam2_hf_image_predictor(model_id, device=device)
+        logger.info("SAM 2.1 predictor loaded from HF %s", model_id)
+        return predictor, None
+    except Exception as e:
+        raise ImportError(
+            f"Could not load SAM 2 via HuggingFace ({e}). "
+            f"Provide a local checkpoint via checkpoint_path= or download from "
+            f"https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt"
         ) from e
-    model = Sam2Model.from_pretrained(model_id).to(device).eval()
-    processor = Sam2Processor.from_pretrained(model_id)
-    return model, processor
 
 
 def load_sam_hq(model_id: str = "syscv-community/sam-hq-vit-huge", device: str = "cpu"):

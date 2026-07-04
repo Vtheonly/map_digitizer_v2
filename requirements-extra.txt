@@ -2,17 +2,17 @@
 # Install in addition to requirements.txt if you want the strongest models.
 
 # LightGlue + ALIKED (1st-place IMC 2024 image matcher, Apache-2.0)
-# Install from source:
-#   git clone https://github.com/cvg/LightGlue.git
-#   pip install -e LightGlue
+# Requires torch first. Install from source:
+#   pip install torch torchvision
+#   pip install git+https://github.com/cvg/LightGlue.git
 lightglue @ git+https://github.com/cvg/LightGlue.git
 
 # XFeat — accelerated features for CPU/GPU (Apache-2.0)
 # Installed automatically via torch.hub — no pip needed.
 
-# SAM 2.1 (Apache-2.0) — already in transformers>=4.45
-# sam-2 wheel also available:
-sam-2>=1.0
+# SAM 2.1 (Apache-2.0) — install from Facebook's GitHub (NOT a pip package!)
+#   pip install git+https://github.com/facebookresearch/sam2.git
+sam2 @ git+https://github.com/facebookresearch/sam2.git
 
 # SAM-HQ — high-quality mask boundaries (Apache-2.0)
 segment-anything-hq>=0.0.5
@@ -24,8 +24,6 @@ segment-anything-hq>=0.0.5
 
 # DINOv2 (Apache-2.0) — already in transformers
 # Florence-2 (MIT) — already in transformers
-# Grounding DINO v1 — open-vocabulary detection
-groundingdino-py>=0.4
 
 # VTracer — smooth Bezier SVG tracing (MIT)
 vtracer>=0.6

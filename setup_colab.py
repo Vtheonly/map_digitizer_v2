@@ -48,7 +48,7 @@ def install_minimal():
         "scipy>=1.10", "scikit-learn>=1.3",
         "shapely>=2.1", "geopandas>=0.14", "topojson>=1.7",
         "rasterio>=1.3", "matplotlib>=3.7", "pillow>=10.0",
-        "tqdm>=4.65", "staple>=0.1",
+        "tqdm>=4.65",
     ])
 
 
@@ -56,10 +56,10 @@ def install_full():
     """Install everything (GPU recommended)."""
     install_minimal()
     pip_install(["torch>=2.1", "torchvision>=0.16", "transformers>=4.45"])
-    # LightGlue from git
+    # LightGlue from git (needs torch installed first)
     run("pip install --quiet git+https://github.com/cvg/LightGlue.git", check=False)
-    # SAM 2 wheel
-    pip_install(["sam-2>=1.0"])
+    # SAM 2 from Facebook's GitHub (NOT a pip package called "sam-2")
+    run("pip install --quiet git+https://github.com/facebookresearch/sam2.git", check=False)
     # SAM-HQ
     pip_install(["segment-anything-hq>=0.0.5"])
     # VTracer for smooth SVG
@@ -75,7 +75,8 @@ def install_backends(backends: list[str]):
     if "lightglue" in backends:
         run("pip install --quiet git+https://github.com/cvg/LightGlue.git", check=False)
     if "sam2" in backends:
-        pip_install(["sam-2>=1.0"])
+        # SAM 2 from Facebook's GitHub (NOT a pip package called "sam-2")
+        run("pip install --quiet git+https://github.com/facebookresearch/sam2.git", check=False)
     if "sam_hq" in backends:
         pip_install(["segment-anything-hq>=0.0.5"])
     if "loftr" in backends:

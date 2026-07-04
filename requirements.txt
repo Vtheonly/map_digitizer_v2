@@ -18,14 +18,20 @@ pillow>=10.0
 
 # Optional but recommended
 tqdm>=4.65
-staple>=0.1             # STAPLE probabilistic consensus fusion
+# STAPLE is optional and falls back to majority_vote if not installed:
+#   pip install staple            # only if you want STAPLE fusion
 
 # PyTorch (auto-detects CUDA on Colab). For CPU-only, install torch separately.
 torch>=2.1
 torchvision>=0.16
 
-# HuggingFace Transformers — for SAM 2.1, Florence-2, Mask2Former, DINOv2
+# HuggingFace Transformers — useful for DINOv2, Florence-2, Mask2Former
 transformers>=4.45
+
+# SAM 2.1 — install from Facebook's GitHub (NOT a pip package called "sam-2"):
+#   pip install git+https://github.com/facebookresearch/sam2.git
+# Then download the checkpoint:
+#   wget https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
 
 # Optional alignment backends
 kornia>=0.7              # LoFTR
