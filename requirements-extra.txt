@@ -1,0 +1,35 @@
+# Optional / SOTA deep-learning backends.
+# Install in addition to requirements.txt if you want the strongest models.
+
+# LightGlue + ALIKED (1st-place IMC 2024 image matcher, Apache-2.0)
+# Install from source:
+#   git clone https://github.com/cvg/LightGlue.git
+#   pip install -e LightGlue
+lightglue @ git+https://github.com/cvg/LightGlue.git
+
+# XFeat — accelerated features for CPU/GPU (Apache-2.0)
+# Installed automatically via torch.hub — no pip needed.
+
+# SAM 2.1 (Apache-2.0) — already in transformers>=4.45
+# sam-2 wheel also available:
+sam-2>=1.0
+
+# SAM-HQ — high-quality mask boundaries (Apache-2.0)
+segment-anything-hq>=0.0.5
+
+# SegRefiner — model-agnostic mask refinement
+# Not on PyPI. Install from source:
+#   git clone https://github.com/MengyuWang826/SegRefiner.git
+#   pip install -e SegRefiner
+
+# DINOv2 (Apache-2.0) — already in transformers
+# Florence-2 (MIT) — already in transformers
+# Grounding DINO v1 — open-vocabulary detection
+groundingdino-py>=0.4
+
+# VTracer — smooth Bezier SVG tracing (MIT)
+vtracer>=0.6
+
+# FlashAttention (optional, speeds up LightGlue/SAM on Ampere+)
+# Install separately matching your CUDA version:
+#   pip install flash-attn --no-build-isolation

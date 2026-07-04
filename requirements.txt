@@ -1,0 +1,33 @@
+# Map Digitizer v2 — Python dependencies
+#
+# Install with:  pip install -r requirements.txt
+# For SOTA deep-learning backends (SAM 2.1, LightGlue, SegRefiner), also see
+# requirements-extra.txt and the setup_colab.py helper.
+
+# Core (always required)
+numpy>=1.24
+opencv-contrib-python-headless>=4.8
+scipy>=1.10
+scikit-learn>=1.3
+shapely>=2.1            # 2.1+ required for coverage_simplify / coverage_union
+geopandas>=0.14
+topojson>=1.7           # shared-arc topology-safe simplification
+rasterio>=1.3           # rasterio.features.shapes for clean vectorization
+matplotlib>=3.7
+pillow>=10.0
+
+# Optional but recommended
+tqdm>=4.65
+staple>=0.1             # STAPLE probabilistic consensus fusion
+
+# PyTorch (auto-detects CUDA on Colab). For CPU-only, install torch separately.
+torch>=2.1
+torchvision>=0.16
+
+# HuggingFace Transformers — for SAM 2.1, Florence-2, Mask2Former, DINOv2
+transformers>=4.45
+
+# Optional alignment backends
+kornia>=0.7              # LoFTR
+# lightglue is installed from git:
+#   pip install git+https://github.com/cvg/LightGlue.git

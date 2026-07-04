@@ -1,0 +1,48 @@
+# Map Digitizer v2 — .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual envs
+venv/
+env/
+.venv/
+env.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+.colab/
+
+# Pipeline artifacts
+inputs/
+outputs/
+checkpoints/
+test_inputs/
+test_outputs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Optional model weights
+*.pth
+*.pt
+*.ckpt
+*.safetensors
